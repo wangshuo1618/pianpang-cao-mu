@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎮 汉字大闯关</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', 'Comic Sans MS', cursive, sans-serif;
+            text-align: center;
+            background: linear-gradient(145deg, #c8e6c9, #f1f8e9);
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            color: #1b5e20;
+            font-size: 2.8rem;
+            text-shadow: 3px 3px 0 #b9f6ca;
+            margin: 10px 0 5px;
+        }
+
+        /* 关卡指示器 */
+        #levelIndicator {
+            font-size: 2rem;
+            font-weight: bold;
+            background: #ffb74d;
+            display: inline-block;
+            padding: 5px 30px;
+            border-radius: 40px;
+            color: #3e1e00;
+            box-shadow: 0 6px 0 #e65100;
+            margin: 10px auto 5px;
+        }
+
+        #rule {
+            font-size: 1.5rem;
+            background: #fff9c4;
+            padding: 8px 20px;
+            border-radius: 30px;
+            display: inline-block;
+            color: #b26a00;
+            border: 2px solid #ffb300;
+            margin-bottom: 15px;
+        }
+
+        #score {
+            font-size: 2rem;
+            background: #ffffffcc;
+            backdrop-filter: blur(5px);
+            padding: 10px 30px;
+            border-radius: 50px;
+            display: inline-block;
+            border: 3px solid #388e3c;
+            box-shadow: 0 8px 0 #1b5e20;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+
+        #message {
+            font-size: 1.8rem;
+            min-height: 70px;
+            color: #2e7d32;
+            font-weight: bold;
+            padding: 10px;
+            transition: 0.2s;
+        }
+
+        /* 打地鼠网格 (3x3) */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            justify-content: center;
+            max-width: 500px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #a5d6a7b3;
+            border-radius: 60px;
+            backdrop-filter: blur(4px);
+            box-shadow: inset 0 0 20px #6a9c6f, 0 20px 20px #2b5e2e;
+        }
+
+        .cell {
+            aspect-ratio: 1 / 1;
+            background: #efebe9;
+            border-radius: 30px;
+            border: 5px solid #6d4c41;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3.5rem;
+            font-weight: bold;
+            color: #3e2723;
+            cursor: pointer;
+            box-shadow: 0 12px 0 #4b2e2b, 0 8px 15px rgba(0,0,0,0.4);
+            transition: all 0.1s ease;
+            text-shadow: 2px 2px 0 #d7ccc8;
+            position: relative;
+            background-image: radial-gradient(circle at 30% 30%, #fff8e7, #bcaaa4);
+        }
+
+        .cell:active {
+            transform: translateY(6px);
+            box-shadow: 0 5px 0 #4b2e2b, 0 8px 12px #1f2a1f;
+        }
+
+        .cell.pop {
+            animation: popUp 0.15s cubic-bezier(0.2, 1.3, 0.4, 1);
+        }
+
+        @keyframes popUp {
+            0% { transform: scale(0.6); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .cell.hit {
+            background: #c8e6c9 !important;
+            border-color: #2e7d32 !important;
+            box-shadow: 0 0 20px #a5d6a7, 0 5px 0 #1b5e20 !important;
+        }
+
+        .cell.miss {
+            background: #ffcdd2 !important;
+            border-color: #c62828 !important;
+            animation: shake 0.15s 2;
+        }
+
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+
+        .cell:empty::before {
+            content: "🕳️";
+            font-size: 3rem;
+            opacity: 0.7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        .cell::after {
+            content: "🐭";
+            position: absolute;
+            bottom: 5px;
+            right: 8px;
+            font-size: 1.8rem;
+            opacity: 0.5;
+            pointer-events: none;
+            z-index: 2;
+            filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.3));
+        }
+
+        /* ----- 第三关：拼字游戏容器 (默认隐藏) ----- */
+        #level3Container {
+            display: none;
+            margin-top: 30px;
+        }
+
+        .game-container {
+            display: flex;
+            gap: 50px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        .drop-zone {
+            width: 170px;
+            height: 180px;
+            border: 5px dashed #558b2f;
+            border-radius: 30px;
+            background: rgba(255,255,240,0.8);
+            backdrop-filter: blur(4px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+            box-shadow: 0 15px 20px rgba(0,40,0,0.2), inset 0 -5px 0 #a5d6a7;
+            cursor: grab;
+            border-bottom-width: 8px;
+        }
+
+        .drop-zone h2 {
+            font-size: 58px;
+            margin: 0;
+            line-height: 1;
+            color: #33691e;
+            filter: drop-shadow(2px 4px 4px rgba(0,0,0,0.2));
+        }
+
+        .drop-zone p {
+            margin: 5px 0 0;
+            font-weight: bold;
+            background: #c5e1a5;
+            padding: 5px 15px;
+            border-radius: 30px;
+            color: #1f3a0e;
+            font-size: 1.1rem;
+        }
+
+        .drop-zone.hover {
+            background: #fff9c4;
+            border-color: #ffb300;
+            transform: scale(1.08) rotate(1deg);
+            box-shadow: 0 20px 25px rgba(230, 180, 0, 0.5), inset 0 -5px 0 #ffe082;
+        }
+
+        .drop-zone.match-flash {
+            animation: flash 0.4s ease-out;
+        }
+
+        @keyframes flash {
+            0% { box-shadow: 0 0 0 0 #ffd54f; }
+            50% { box-shadow: 0 0 30px 20px #ffee58; background: #ffffb3; }
+            100% { box-shadow: 0 0 0 0 #ffd54f; }
+        }
+
+        .parts-container {
+            margin: 40px auto 20px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 750px;
+            padding: 25px 15px;
+            background: #e7f5d8b0;
+            border-radius: 80px 80px 30px 30px;
+            backdrop-filter: blur(3px);
+            box-shadow: inset 0 2px 15px #a3c9a0, 0 15px 15px rgba(0,30,0,0.2);
+        }
+
+        .part {
+            width: 85px;
+            height: 85px;
+            font-size: 44px;
+            background: #ffffffea;
+            border: 3px solid #7cb342;
+            border-radius: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            box-shadow: 0 10px 0 #558b2f, 0 8px 15px rgba(0,0,0,0.3);
+            transition: all 0.1s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            color: #2e6218;
+            font-weight: bold;
+            transform: rotate(0deg);
+        }
+
+        .part:hover {
+            transform: translateY(-5px) scale(1.08);
+            box-shadow: 0 12px 0 #3d6b1e, 0 12px 20px rgba(0,0,0,0.3);
+            background: #f5fff0;
+            border-color: #afb42b;
+        }
+
+        .part:active {
+            transform: translateY(5px) scale(0.98);
+            box-shadow: 0 5px 0 #3d6b1e, 0 8px 12px rgba(0,0,0,0.2);
+            cursor: grabbing;
+        }
+
+        .part-remove {
+            animation: vanish 0.3s forwards;
+        }
+
+        @keyframes vanish {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.5) rotate(10deg); }
+            100% { opacity: 0; transform: scale(0); }
+        }
+
+        .emoji {
+            font-size: 48px;
+            display: inline-block;
+            animation: bounce 0.6s infinite alternate;
+        }
+
+        @keyframes bounce {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-10px); }
+        }
+
+        /* 奖励动画层 */
+        .reward-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 5rem;
+            text-shadow: 0 0 20px gold;
+            animation: rewardZoom 2s ease-out forwards;
+        }
+
+        @keyframes rewardZoom {
+            0% { opacity: 0; transform: scale(0.5); }
+            30% { opacity: 1; transform: scale(1.2); }
+            70% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(2); }
+        }
+
+        .confetti {
+            position: fixed;
+            top: -10%;
+            width: 10px;
+            height: 20px;
+            background: gold;
+            opacity: 0.8;
+            pointer-events: none;
+            z-index: 10000;
+            animation: confettiFall 3s linear forwards;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+        }
+
+        .controls {
+            margin-top: 15px;
+        }
+
+        button {
+            background: #2e7d32;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            padding: 12px 32px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 8px 0 #1b5e20;
+            transition: 0.05s linear;
+            border: 2px solid #a5d6a7;
+            margin: 5px;
+        }
+
+        button:active {
+            transform: translateY(5px);
+            box-shadow: 0 3px 0 #1b5e20;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎋 草字头·木字旁 🎋</h1>
+    <div id="levelIndicator">第一关 · 草字头</div>
+    <div id="rule">🌱 点击所有草字头的字</div>
+    <div id="score">得分：0</div>
+    <div id="message">👀 第一关：打地鼠！</div>
+
+    <!-- 打地鼠网格 (第一、二关) -->
+    <div class="grid" id="grid"></div>
+
+    <!-- 第三关：拼字游戏容器 (初始隐藏) -->
+    <div id="level3Container">
+        <div class="game-container">
+            <div class="drop-zone" data-radical="艹" id="dropCaotou">
+                <h2>艹</h2>
+                <p>草字头</p>
+            </div>
+            <div class="drop-zone" data-radical="木" id="dropMupang">
+                <h2>木</h2>
+                <p>木字旁</p>
+            </div>
+        </div>
+        <div class="parts-container" id="partsBox"></div>
+    </div>
+
+    <div class="controls">
+        <button id="restartBtn">🔄 重玩当前关卡</button>
+    </div>
+
+    <script>
+        (function() {
+            // ---------- 字库 ----------
+            const grassWords = ["花", "蓝", "草", "菜", "莲"];          // 草字头
+            const woodWords  = ["桃", "林", "森", "桥", "柳", "树", "校"]; // 木字旁（加入“校”）
+            const distractors = [
+                "天","地","人","你","我","他","一","二","三","四","五",
+                "口","耳","目","手","足","日","月","山","水","火",
+                "鱼","鸭","鸟","爸","妈","哥","弟","学","校","书",
+                "云","雨","风","红","绿","青","国","旗","声"
+            ];
+
+            // ---------- 拼字数据 (第三关) ----------
+            const spellData = [
+                {char:"花", part:"化", radical:"艹", emoji:"🌸"},
+                {char:"草", part:"早", radical:"艹", emoji:"🌿"},
+                {char:"蓝", part:"监", radical:"艹", emoji:"🔷"},
+                {char:"莲", part:"连", radical:"艹", emoji:"🪷"},
+                {char:"菜", part:"采", radical:"艹", emoji:"🥬"},
+                {char:"桃", part:"兆", radical:"木", emoji:"🍑"},
+                {char:"林", part:"木", radical:"木", emoji:"🌳🌳"},
+                {char:"森", part:"林", radical:"木", emoji:"🌲🌲🌲"},
+                {char:"桥", part:"乔", radical:"木", emoji:"🌉"},
+                {char:"柳", part:"卯", radical:"木", emoji:"🌿🌿"},
+                {char:"树", part:"对", radical:"木", emoji:"🌳"}
+            ];
+
+            // ---------- 游戏状态 ----------
+            let currentLevel = 1;          // 1:草头打地鼠, 2:木旁打地鼠, 3:拼字
+            let levelScore = 0;             // 当前关卡得分（打地鼠用，拼字不用）
+            const TARGET_SCORE = 10;         // 打地鼠通关分数
+
+            // DOM 元素
+            const gridEl = document.getElementById('grid');
+            const levelEl = document.getElementById('levelIndicator');
+            const ruleEl = document.getElementById('rule');
+            const scoreEl = document.getElementById('score');
+            const msgEl = document.getElementById('message');
+            const restartBtn = document.getElementById('restartBtn');
+            const level3Container = document.getElementById('level3Container');
+            const partsBox = document.getElementById('partsBox');
+            const dropZones = document.querySelectorAll('.drop-zone');
+
+            // ---------- 音效系统 (Web Audio) ----------
+            let audioCtx = null;
+
+            function initAudio() {
+                if (audioCtx) return;
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                } catch (e) {
+                    console.warn("Web Audio not supported");
+                }
+            }
+
+            function playCorrectSound() {
+                if (!audioCtx) initAudio();
+                if (!audioCtx) return;
+                const resumeAndPlay = () => {
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume().then(() => reallyPlayCorrect()).catch(() => {});
+                    } else {
+                        reallyPlayCorrect();
+                    }
+                };
+                resumeAndPlay();
+            }
+
+            function reallyPlayCorrect() {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                [523, 659].forEach((freq, index) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.2, now + index * 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + index * 0.05 + 0.25);
+                    osc.connect(gain).connect(audioCtx.destination);
+                    osc.start(now + index * 0.05);
+                    osc.stop(now + index * 0.05 + 0.25);
+                });
+            }
+
+            function playWrongSound() {
+                if (!audioCtx) initAudio();
+                if (!audioCtx) return;
+                const resumeAndPlay = () => {
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume().then(() => reallyPlayWrong()).catch(() => {});
+                    } else {
+                        reallyPlayWrong();
+                    }
+                };
+                resumeAndPlay();
+            }
+
+            function reallyPlayWrong() {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(150, now + 0.15);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                osc.connect(gain).connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+
+            function playWinSound() {
+                if (!audioCtx) initAudio();
+                if (!audioCtx) return;
+                const resumeAndPlay = () => {
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume().then(() => reallyPlayWin()).catch(() => {});
+                    } else {
+                        reallyPlayWin();
+                    }
+                };
+                resumeAndPlay();
+            }
+
+            function reallyPlayWin() {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const notes = [523, 659, 784, 1046];
+                notes.forEach((freq, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.1, now + i * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.3);
+                    osc.connect(gain).connect(audioCtx.destination);
+                    osc.start(now + i * 0.1);
+                    osc.stop(now + i * 0.1 + 0.3);
+                });
+            }
+
+            // 语音播报
+            function speak(text) {
+                const msg = new SpeechSynthesisUtterance(text);
+                msg.lang = 'zh-CN';
+                msg.rate = 0.8;
+                speechSynthesis.speak(msg);
+            }
+
+            // ---------- 辅助函数 ----------
+            function updateUI() {
+                if (currentLevel === 1) {
+                    levelEl.innerText = '🌱 第一关 · 草字头';
+                    ruleEl.innerText = '🌿 点击所有草字头的字 (得分10过关)';
+                } else if (currentLevel === 2) {
+                    levelEl.innerText = '🌳 第二关 · 木字旁';
+                    ruleEl.innerText = '🍂 点击所有木字旁的字 (包括“校”)';
+                } else {
+                    levelEl.innerText = '🧩 第三关 · 拼字挑战';
+                    ruleEl.innerText = '把部件拖到正确的部首上组成汉字';
+                }
+                scoreEl.innerText = '得分：' + (currentLevel <= 2 ? levelScore : '✨');
+            }
+
+            // 重置当前关卡 (打地鼠用)
+            function resetLevel12() {
+                // 清除所有格子循环
+                const cells = document.querySelectorAll('.cell');
+                cells.forEach(cell => clearCellLoop(cell));
+                // 重新开始当前关卡循环
+                cells.forEach(cell => startCellLoop(cell));
+            }
+
+            // ---------- 打地鼠逻辑 (与之前相同) ----------
+            function randomDelay(min = 400, max = 2000) {
+                return Math.floor(Math.random() * (max - min + 1)) + min;
+            }
+            const SHOW_TIME = 4000; // 4秒
+
+            function getRandomWord() {
+                const targetSet = currentLevel === 1 ? grassWords : woodWords;
+                if (Math.random() < 0.3) {
+                    return targetSet[Math.floor(Math.random() * targetSet.length)];
+                } else {
+                    return distractors[Math.floor(Math.random() * distractors.length)];
+                }
+            }
+
+            function startCellLoop(cell) {
+                if (cell._showTimer) clearTimeout(cell._showTimer);
+                if (cell._hideTimer) clearTimeout(cell._hideTimer);
+                cell.innerText = '';
+                scheduleNext(cell);
+            }
+
+            function scheduleNext(cell) {
+                if (cell._showTimer) clearTimeout(cell._showTimer);
+                if (cell._hideTimer) {
+                    clearTimeout(cell._hideTimer);
+                    cell._hideTimer = null;
+                }
+                const delay = randomDelay(300, 1800);
+                cell._showTimer = setTimeout(() => showWord(cell), delay);
+            }
+
+            function showWord(cell) {
+                if (cell._hideTimer) clearTimeout(cell._hideTimer);
+                const word = getRandomWord();
+                cell.innerText = word;
+                cell.classList.add('pop');
+                setTimeout(() => cell.classList.remove('pop'), 200);
+
+                cell._hideTimer = setTimeout(() => {
+                    if (cell.innerText !== '') {
+                        cell.innerText = '';
+                        cell.classList.remove('hit', 'miss');
+                        cell.style.background = '';
+                    }
+                    scheduleNext(cell);
+                }, SHOW_TIME);
+            }
+
+            function clearCellLoop(cell) {
+                if (cell._showTimer) clearTimeout(cell._showTimer);
+                if (cell._hideTimer) clearTimeout(cell._hideTimer);
+                cell.innerText = '';
+                cell.classList.remove('hit', 'miss');
+                cell.style.background = '';
+            }
+
+            // 打地鼠点击处理
+            function handleCellClick(cell, word) {
+                if (word === '') return;
+                const targetSet = currentLevel === 1 ? grassWords : woodWords;
+                if (targetSet.includes(word)) {
+                    // 正确
+                    levelScore++;
+                    updateUI();
+                    msgEl.innerText = '🎉 太棒了！ +1';
+                    speak(word);
+                    playCorrectSound();
+
+                    cell.classList.add('hit');
+                    setTimeout(() => cell.classList.remove('hit'), 200);
+
+                    // 清除并重新调度
+                    if (cell._hideTimer) clearTimeout(cell._hideTimer);
+                    cell.innerText = '';
+                    scheduleNext(cell);
+
+                    // 检查是否达到通关分数
+                    if (levelScore >= TARGET_SCORE) {
+                        if (currentLevel === 1) {
+                            // 进入第二关
+                            currentLevel = 2;
+                            levelScore = 0;
+                            updateUI();
+                            msgEl.innerHTML = '🌟 升 级 ！ 第 二 关 （木字旁） 🌟';
+                            playWinSound();
+                            resetLevel12(); // 重置所有格子循环
+                        } else if (currentLevel === 2) {
+                            // 第二关完成，进入第三关
+                            currentLevel = 3;
+                            levelScore = 0;  // 第三关不用分数
+                            updateUI();
+                            msgEl.innerHTML = '🧩 进入第三关：拼字游戏！';
+                            playWinSound();
+                            // 隐藏网格，显示拼字容器
+                            gridEl.style.display = 'none';
+                            level3Container.style.display = 'block';
+                            // 初始化第三关
+                            initLevel3();
+                        }
+                    }
+                } else {
+                    // 错误
+                    msgEl.innerText = '💢 再试一次';
+                    playWrongSound();
+                    cell.classList.add('miss');
+                    setTimeout(() => cell.classList.remove('miss'), 300);
+
+                    if (cell._hideTimer) clearTimeout(cell._hideTimer);
+                    cell.innerText = '';
+                    scheduleNext(cell);
+                }
+            }
+
+            // 创建打地鼠网格
+            function createGrid() {
+                gridEl.innerHTML = '';
+                for (let i = 0; i < 9; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.addEventListener('click', function(e) {
+                        handleCellClick(this, this.innerText);
+                    });
+                    gridEl.appendChild(cell);
+                    startCellLoop(cell);
+                }
+            }
+
+            // ---------- 第三关：拼字游戏 ----------
+            function initLevel3() {
+                // 清空部件区
+                partsBox.innerHTML = '';
+                // 打乱数据并生成部件
+                shuffle(spellData).forEach(item => {
+                    const el = document.createElement('div');
+                    el.className = 'part';
+                    el.textContent = item.part;
+                    el.draggable = true;
+                    el.dataset.radical = item.radical;
+                    el.dataset.char = item.char;
+                    el.dataset.emoji = item.emoji;
+                    el.dataset.part = item.part;
+
+                    el.addEventListener('dragstart', e => {
+                        e.dataTransfer.setData('text/plain', JSON.stringify(item));
+                        tryWakeAudio();
+                    });
+                    partsBox.appendChild(el);
+                });
+
+                // 为放置区添加事件 (需先移除旧监听，用新函数)
+                setupDropZones();
+            }
+
+            function setupDropZones() {
+                dropZones.forEach(zone => {
+                    // 移除之前的监听 (简单方式：替换新监听)
+                    zone.removeEventListener('dragover', zone._dragover);
+                    zone.removeEventListener('dragleave', zone._dragleave);
+                    zone.removeEventListener('drop', zone._drop);
+
+                    zone._dragover = e => {
+                        e.preventDefault();
+                        zone.classList.add('hover');
+                    };
+                    zone._dragleave = () => {
+                        zone.classList.remove('hover');
+                    };
+                    zone._drop = e => {
+                        e.preventDefault();
+                        zone.classList.remove('hover');
+                        let item;
+                        try {
+                            item = JSON.parse(e.dataTransfer.getData('text/plain'));
+                        } catch (err) {
+                            return;
+                        }
+                        if (!item) return;
+
+                        if (item.radical === zone.dataset.radical) {
+                            // 正确匹配
+                            msgEl.innerHTML = `🎉 太棒了！ ${item.radical}+${item.part} = <span style="font-size:44px;">${item.char}</span> <span class="emoji">${item.emoji}</span>`;
+                            speak(item.char);
+                            playCorrectSound();
+
+                            // 放置区闪光
+                            zone.classList.add('match-flash');
+                            setTimeout(() => zone.classList.remove('match-flash'), 500);
+
+                            // 移除对应部件
+                            const parts = document.querySelectorAll('.part');
+                            for (let p of parts) {
+                                if (p.dataset.radical === item.radical && p.dataset.part === item.part) {
+                                    p.classList.add('part-remove');
+                                    p.draggable = false;
+                                    setTimeout(() => {
+                                        if (p.parentNode) p.remove();
+                                        // 检查是否所有部件都没了
+                                        if (document.querySelectorAll('.part').length === 0) {
+                                            // 第三关通关！
+                                            msgEl.innerHTML = '<div class="win">🎉✨ 恭喜你通过所有三关！ ✨🎉</div>';
+                                            speak('太棒了，你完成了所有挑战');
+                                            playWinSound();
+                                            triggerReward(); // 奖励动画
+                                        }
+                                    }, 280);
+                                    break;
+                                }
+                            }
+                        } else {
+                            msgEl.style.color = '#c62828';
+                            msgEl.innerHTML = '❌ 不对哦，再试试！ ❌';
+                            setTimeout(() => msgEl.style.color = '#2e7d32', 800);
+                            playWrongSound();
+                        }
+                    };
+
+                    zone.addEventListener('dragover', zone._dragover);
+                    zone.addEventListener('dragleave', zone._dragleave);
+                    zone.addEventListener('drop', zone._drop);
+                });
+            }
+
+            function shuffle(arr) {
+                return arr.sort(() => Math.random() - 0.5);
+            }
+
+            function tryWakeAudio() {
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+            }
+
+            // 奖励动画：彩带+大字
+            function triggerReward() {
+                // 播放胜利音效 (已播放)
+                // 创建彩带
+                for (let i = 0; i < 50; i++) {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * 100 + '%';
+                    confetti.style.background = `hsl(${Math.random() * 360}, 100%, 60%)`;
+                    confetti.style.width = Math.random() * 10 + 5 + 'px';
+                    confetti.style.height = Math.random() * 20 + 10 + 'px';
+                    confetti.style.animationDelay = Math.random() * 0.5 + 's';
+                    document.body.appendChild(confetti);
+                    setTimeout(() => confetti.remove(), 3000);
+                }
+                // 显示大字
+                const overlay = document.createElement('div');
+                overlay.className = 'reward-overlay';
+                overlay.innerHTML = '🏆 通关 🏆';
+                document.body.appendChild(overlay);
+                setTimeout(() => overlay.remove(), 2000);
+            }
+
+            // 重启按钮逻辑
+            function restartGame() {
+                if (currentLevel <= 2) {
+                    // 打地鼠关卡重启
+                    const cells = document.querySelectorAll('.cell');
+                    cells.forEach(cell => clearCellLoop(cell));
+                    levelScore = 0;
+                    updateUI();
+                    msgEl.innerHTML = '🔄 重新开始当前关卡！';
+                    cells.forEach(cell => startCellLoop(cell));
+                } else {
+                    // 第三关重启：重新初始化拼字
+                    levelScore = 0;
+                    updateUI();
+                    msgEl.innerHTML = '🔄 重新开始拼字关卡';
+                    initLevel3();
+                }
+            }
+
+            // 初始化整个游戏 (第一关)
+            function initGame() {
+                currentLevel = 1;
+                levelScore = 0;
+                gridEl.style.display = 'grid';
+                level3Container.style.display = 'none';
+                updateUI();
+                msgEl.innerHTML = '👀 第一关：打地鼠！';
+                createGrid(); // 重建网格（会清空并启动循环）
+            }
+
+            // 启动音频唤醒
+            initAudio();
+            document.body.addEventListener('click', function wakeOnce() {
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+                document.body.removeEventListener('click', wakeOnce);
+            }, { once: true });
+
+            // 开始游戏
+            initGame();
+
+            // 重启按钮
+            restartBtn.addEventListener('click', () => {
+                restartGame();
+            });
+        })();
+    </script>
+</body>
+</html>
